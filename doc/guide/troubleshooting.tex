@@ -813,10 +813,15 @@ If the LED tape does not work:
   \end{enumerate}
 
 \item \emph{The SAM4s works but randomly dies}. The likely cause is
-  having the decoupling capacitors too far away ($> 1$\,cm) or
-  completely missing.
+  having the decoupling capacitors too far away ($> 1$\,cm from the
+  MCU) or completely missing.
 
 \item \emph{The compiler reports gazillions of errors}.  You have
   probably missed a semicolon in a header file.
+
+\item \emph{The ST-link gets hot}.  You are pulling too much current
+  from the 3.3\,V rail provided by the ST-link.  Check you do not have
+  a shorted PIO output pin or a shorted PIO input pin misconfigured as
+  an output.
 
 \end{enumerate}
