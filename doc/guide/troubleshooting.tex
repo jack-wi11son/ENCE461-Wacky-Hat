@@ -465,6 +465,26 @@ If the USB serial connection drops characters:
  \end{itemize}
 
 
+ \section{Buck converter}
+\label{buck-converter-testing}
+
+
+\begin{figure}[!h]
+  \centering
+  \mtodo{Add scope picture of buck-converter output}
+  \caption{Waveform showing buck-converter output voltage.}
+\end{figure}
+
+
+\begin{enumerate}
+\item Whenever the buck-converter switches, a transient is generated.
+  The level of this depends on the filter capacitance and the PCB
+  layout.  The level of the transient should be 50\,mV or less for the
+  radio to receive.
+
+\end{enumerate}
+
+
 \section{Motors}
 \label{motors-testing}
 
@@ -680,6 +700,19 @@ software.
   \caption{Waveform showing radio power supply voltage.}
 \end{figure}
 
+\begin{enumerate}
+\item Check the 3V3 supply to the radio with an oscilloscope. Zoom in
+  to look at the noise (you will need to adjust the offset).  If there
+  are periodic spikes, they are likely to be coming from the
+  buck-converter.  You will also notice some voltage drop when the
+  radio transmits.
+
+\item Check the 5V supply from the buck-converter with an
+  oscilloscope.  Zoom in to look at the noise.  The periodic spikes
+  should be 50\,mV or less.  If not, see
+  \hyperref[buck-converter-testing]{buck converter testing}.
+\end{enumerate}
+
 
 \subsection{Debugging SPI}
 \label{debugging-spi}
@@ -745,6 +778,18 @@ If the LED tape does not work:
   information.
 \end{enumerate}
 
+
+\section{MOSFETs}
+
+\begin{enumerate}
+\item The most common problem is using a p-channel MOSFET to switch a
+  voltage greater than VDDIO of the MCU.  The problem is insufficient
+  gate source voltage.  For example, if VDDIO is 3.3\,V and 5\,V is
+  being switched, the maximum gate-source voltage is 1.7\,V.  One
+  solution is to use an n-channel MOSFET to drive the gate of the
+  p-channel MOSFET, with a pullup resistor connected to the higher
+  voltage.
+\end{enumerate}
 
 
 \section{Other problems}
