@@ -809,6 +809,16 @@ If the LED tape does not work:
   \textbf{make clean} will remove the existing dependency and object
   files so you can start afresh.
 
+\item \emph{The MCU runs but gets very hot}.  Check the 3.3\,V and
+  1.2\,V power supplies to the MCU.  Chances are that you are running
+  the MCU from 5\,V!.
+
+\item \emph{The MCU runs but gets hot}.  Check that you have not
+  configured a PIO pin as a high output that is shorted to ground or
+  configured a PIO pin as a low output shorted to 3.3\,V.  Note, this
+  can occur with a misconfigured PIO connected to a switch without a
+  current limiting resistor.
+
 \item
   \emph{A program hangs.} This can be observed by an LED no longer
   flashing. There are a number of reasons:
