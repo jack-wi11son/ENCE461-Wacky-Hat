@@ -6,6 +6,36 @@ There are a number of test programs in the directory
 independent of the target board using configuration files (see
 \protect\hyperref[configuration]{configuration}).
 
+\section{LED}
+\label{led-interfacing}
+
+Here's an example of a program to flash an LED using a paced loop.
+
+\inputminted{C}{../../src/test-apps/ledflash1/ledflash1.c}
+
+The frequency of the slowest paced loop is given by:
+%
+\begin{displaymath}
+  \frac{f_{\mathrm{CPU}}}{2^{24}}
+\end{displaymath}
+%
+where $f_{\mathrm{CPU}}$ is the CPU clock frequency.  For a 96\,MHz
+clock, the slowest paced loop is about 6\,Hz.  Note, the paced loop
+implementation is not energy efficient since it does busy-wait polling
+of a hardware timer/counter.
+
+Here's another implementation:
+
+\inputminted{C}{../../src/test-apps/ledflash2/ledflash2.c}
+
+This sets up a hardware timer/counter to generic a periodic interrupt
+at 1\,kHz.  The interrupt service routine calls the function
+\code{heartbeat} to flash the LED.  There is nothing for the main loop
+to do, so it executes the WFI (wait for interrupt) instruction.  This
+disables the CPU clock (but not the timer/counter clock) to save
+power.  Note, there are no shared variables between the \code{main}
+and \code{heartbeat} functions so there are no race conditions.
+
 
 \section{USB}
 \label{usb-interfacing}
