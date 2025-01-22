@@ -1,43 +1,43 @@
 /* File:   ledflash1.c
    Author: M. P. Hayes, UCECE
    Date:   15 May 2007
-   Descr:  Flash an LED
+   Descr:  Flash an LED using a paced loop
 */
 #include <pio.h>
 #include "target.h"
 #include "pacer.h"
 
+/* Define PACER rate in Hz.  The minimum is 6 Hz for a 96 MHz CPU clock.  */
+#define PACER_RATE 200
+
 /* Define LED flash rate in Hz.  */
 #define LED_FLASH_RATE 2
 
-/*
-    This test app is the faithful blinky program.  It works as follows:
-    1. set the LED pin as an output low (turns on the LED if LED active low).
-    2. initialize a pacer for 200 Hz.
-    3. wait for the next pacer tick.
-    4. toggle the LED.
-    5. go to step 3.
-
-    Suggestions:
-    * Add more LEDs.
-    * Blink interesting patterns (S-O-S for example).
-    * Make two LEDs blink at two separate frequencies.
-*/
 
 int
 main (void)
 {
-    /* Configure STATUS LED PIO as output.  */
+    uint ticks = 0;
+
+    /* Configure STATUS LED PIO as output and set high.  The LED should
+       turn on if wired active-high.  */
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_HIGH);
 
-    pacer_init (LED_FLASH_RATE * 2);
+    pacer_init (PACER_RATE);
 
     while (1)
     {
         /* Wait until next clock tick.  */
         pacer_wait ();
 
-        /* Toggle LED.  */
-        pio_output_toggle (LED_STATUS_PIO);
+        ticks++;
+
+        if (ticks >= PACER_RATE / LED_FLASH_RATE / 2)
+        {
+            ticks = 0;
+
+            /* Toggle LED.  */
+            pio_output_toggle (LED_STATUS_PIO);
+        }
     }
 }
