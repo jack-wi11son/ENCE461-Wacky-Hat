@@ -139,10 +139,14 @@ problem\footnote{\url{https://resources.pcb.cadence.com/blog/are-acid-traps-stil
 
 
 \begin{enumerate}
-\item Use normal vias but not blind or buried vias.  The smallest via
-  that can be made for this assignment has a 0.3\,mm hole with a
-  0.8\,mm annulus.  However, it is better to use a via with a 0.5\,mm
-  hole and 1.0\,mm annulus.
+\item Use normal vias but not blind or buried vias\footnote{Blind and
+  buried vias are much harder to make and thus the PCB is more
+  expensive}.  The smallest via that can be made for this assignment
+  has a 0.3\,mm hole with a 0.8\,mm annulus.  However, it is better to
+  use a via with a 0.5\,mm hole and 1.0\,mm annulus.
+
+\item There is no need to scrimp on vias.  Use vias to ground and
+  power planes rather than using traces.
 
 \item If you use a via underneath a component with a metal heatsink
   pad, ensure it is tented (these have a layer of insulating solder
