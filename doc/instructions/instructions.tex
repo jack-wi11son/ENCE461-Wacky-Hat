@@ -1,7 +1,7 @@
 \documentclass[11pt, a4paper]{article}
-\title{Wacky Racers 2024 Instructions}
+\title{Wacky Racers 2025 Instructions}
 \author{Michael Hayes}
-\date{Version 1.111, \today}
+\date{Version 1.1110, \today}
 
 \usepackage[margin=1in]{geometry}
 \usepackage{parskip}
@@ -71,7 +71,7 @@ marks.
 \item Locomotion can only use two 6\,V DC motors (supplied).
 \item Everything must be powered from a single 5-cell NiMH battery pack (supplied).
 \item Use a single four layer printed circuit board of dimension 85\,mm$\times$64\,mm.
-\item Use an ARM microcontroller (Atmel SAM4S).
+\item Use an ARM microcontroller (Microchip SAM4S).
 \item Drive the motors using H-bridges (Texas Instruments DRV8833 dual
   H-bridge).
 \item Regulate the nominal battery voltage to 5\,V with a buck
@@ -125,7 +125,7 @@ team's Wacky Racer.  However, you cannot:
 \item Everything must be powered from a single 5-cell NiMH battery pack (supplied).
 \item Have adequate battery fusing and reverse polarity protection.
 \item Use a single four layer printed circuit board of dimension 85\,mm$\times$64\,mm.
-\item Use an ARM microcontroller (Atmel SAM4S).
+\item Use an ARM microcontroller (Microchip SAM4S).
 \item Regulate the nominal 6\,V battery voltage to 5\,V with a buck
   regulator IC (ADP2302ARDZ-50).
 \item Be decorated with an LED tape (supplied) controlled by the MCU.
@@ -169,17 +169,17 @@ Lab (ESL) are:
     T1-4 & Altium tutorial 2 (PCB) &          \\
     T1-5 & Altium help      & PCB submission 1    \\
     T1-6 & Altium help      & PCB submission 2    \\
+    T1-7 & General          &                   \\
     \hline
     B-1  & (break)          &                   \\
     B-2  & (break)          &                   \\
     B-3  & (break)          &                   \\
     \hline
-    T2-1 & General          &                   \\
-    T2-2 & General          & Blinky            \\
-    T2-3 & General          & Accelerometer/motors        \\
-    T2-4 & General          & Radio control     \\
-    T2-5 & General          & Functionality     \\
-    T2-6 & Competition      & Competition, critique  \\
+    T2-1 & General          & Blinky            \\
+    T2-2 & General          & Accelerometer/motors        \\
+    T2-3 & General          & Radio control     \\
+    T2-4 & General          & Functionality     \\
+    T2-5 & Competition      & Competition, critique  \\
   \end{tabular}
 \end{flushleft}
 
@@ -198,8 +198,7 @@ Notes:
 
 \item Do not underestimate the blinky milestone.  The program is
   trivial; you just have to flash an LED.  However, it requires having
-  a functional PCB, a functional toolchain, and the ability to
-  download code into the microcontroller's flash memory.
+  a functional PCB and a functional toolchain.
 
 \end{enumerate}
 
@@ -271,7 +270,7 @@ requirements are:
   For the Wacky Racer,
   \begin{itemize}
     \item Demonstrate the operation of the locomotion motors using PWM signals (as provided in the test apps).
-    \item Provide variable speed and steering control for the locomotion motors (forward and backward) from a PC using USB CDC. 
+    \item Provide variable speed and steering control for the locomotion motors (forward and backward) from a PC using USB CDC.
     \end{itemize}
 
 \item[Radio control]
@@ -419,6 +418,11 @@ This is assessed after the competition.  The categories are:
   \item Submit PCB design (late round).
   \end{itemize}
 
+\item [Week-7]\mbox{}\\[-0.4cm]
+
+  \begin{itemize}
+  \item Test your toolchain.
+  \end{itemize}
 
 \item [Break]\mbox{}\\[-0.4cm]
 
@@ -427,12 +431,6 @@ This is assessed after the competition.  The categories are:
   \item Populate and test PCB.
   \end{itemize}
 
-
-\item [Week-7]\mbox{}\\[-0.4cm]
-
-  \begin{itemize}
-  \item Demonstrate blinky program if ready.
-  \end{itemize}
 
 \item [Week~8]\mbox{}\\[-0.4cm]
 
@@ -468,7 +466,7 @@ This is assessed after the competition.  The categories are:
   \item Practice control of your wacky racer.
   \item Attend wacky race.
   \item Submit PCB for inspection (box in SMT lab).
-  \item Return chassis, batteries, and ST-link programmers.
+  \item Return chassis, batteries, and ST-link programmers to Diego.
   \item Submit individual critique to Learn.
   \end{itemize}
 
@@ -685,10 +683,11 @@ final mark.
 \item \emph{Why use the SAM4s MCU?}  For this application most MCUs
   would suffice, even an 8-bit AVR microcontroller.  To level the
   playing field, I have chosen a MCU most students would not have used
-  before.  This is an ARM based MCU made by Atmel I have used this in
-  a number of projects.  Indeed we used to teach this chip in ENCE361.
-  There are many other similar MCUs made by different manufacturers
-  such as the STM32 that would just as suitable.
+  before.  This is an ARM based MCU made by Atmel (but now owned by
+  Microchip) I have used this in a number of projects.  Indeed we used
+  to teach this chip in ENCE361.  There are many other similar MCUs
+  made by different manufacturers such as the STM32 that would just as
+  suitable.
 
 \item \emph{Why use a four layer PCB?}  Come to lectures to find out!
 
@@ -779,5 +778,12 @@ Here are some recommendations from previous years' students:
 \item Some of the milestones may need to be altered.
 
 \end{itemize}
+
+
+\section{AI}
+
+You can use AI for assistance but your mileage will vary\footnote{I
+  have seen dubious circuits generated.}.  If you do, please
+acknowledge in your critique.
 
 \end{document}
