@@ -72,6 +72,37 @@ lusart0_isr (void)
 
     status = USART0->US_CSR;
 
+    if ((status & US_CSR_RXRDY) != 0)
+    {
+        char ch;
+
+        ch = USART0_READ ();
+        if (USART0_ALLOW_NULL || ch)
+        {
+            uint16_t rx_in;
+
+            rx_in = dev->rx_in;
+
+            rx_in++;
+            if (rx_in >= dev->rx_size)
+                rx_in = 0;
+
+            if (rx_in != dev->rx_out)
+            {
+                dev->rx_buffer[dev->rx_in] = ch;
+                dev->rx_in = rx_in;
+                if (ch == '\n')
+                    dev->rx_nl_in++;
+            }
+            else
+            {
+                // Drop the received character if it won't fit in
+                // the buffer.
+                dev->rx_overruns++;
+            }
+        }
+    }
+
     if (USART0_TX_IRQ_ENABLED_P () && ((status & US_CSR_TXRDY) != 0))
     {
         if (dev->tx_in != dev->tx_out)
@@ -89,24 +120,6 @@ lusart0_isr (void)
         else
             USART0_TX_IRQ_DISABLE ();
     }
-
-    if ((status & US_CSR_RXRDY) != 0)
-    {
-        char ch;
-
-        ch = USART0_READ ();
-        if (USART0_ALLOW_NULL || ch)
-        {
-            /* What about buffer overflow?  */
-            dev->rx_buffer[dev->rx_in] = ch;
-            if (ch == '\n')
-                dev->rx_nl_in++;
-
-            dev->rx_in++;
-            if (dev->rx_in >= dev->rx_size)
-                dev->rx_in = 0;
-        }
-    }
 }
 
 
@@ -118,6 +131,7 @@ lusart0_init (uint16_t baud_divisor)
     dev->tx_irq_enable = lusart0_tx_irq_enable;
     dev->rx_irq_enable = lusart0_rx_irq_enable;
     dev->tx_finished_p = lusart0_tx_finished_p;
+    dev->baud_divisor_set = usart0_baud_divisor_set;
 
     usart0_init (baud_divisor);
 
