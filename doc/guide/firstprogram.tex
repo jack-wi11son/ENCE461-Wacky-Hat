@@ -117,8 +117,8 @@ see \protect\hyperref[sam4s-not-detected-by-openocd]{SAM4S not
 \label{led-flash-program}
 
 For your first program, use
-\wfile{test-apps/ledflash1/ledflash1.c}. The macros \code{LED1_PIO}
-and \code{LED2_PIO} need to be defined in \file{target.h} (see
+\wfile{test-apps/ledflash1/ledflash1.c}. The macro \code{LED_STATUS_PIO}
+needs to be defined in \file{target.h} (see
 \protect\hyperref[configuration]{configuration}).
 
 \inputminted{C}{../../src/test-apps/ledflash1/ledflash1.c}
@@ -141,12 +141,12 @@ directory contains three files:
 \begin{itemize}
 \item
   \file{board.mk} is a makefile fragment that specifies the MCU model,
-  optimisation level, etc.
+  default optimisation level, etc.
 \item
   \file{target.h} is a C header file that defines the PIO pins and
-  clock speeds.
+  clock speeds for the target system.
 \item
-  \file{config.h} is a C header file that wraps target.h. Its purpose
+  \file{config.h} is a C header file that wraps target.h.  Its purpose
   is for porting to different compilers.
 \end{itemize}
 
@@ -159,8 +159,8 @@ the definitions appropriate for your hardware. Here's an excerpt from
 #define ADC_BATTERY PB3_PIO
 
 /* LEDs  */
-#define LED1_PIO PA20_PIO
-#define LED2_PIO PA23_PIO
+#define LED_STATUS_PIO PA20_PIO
+#define LED_ERROR__PIO PA23_PIO
 \end{minted}
 
 
