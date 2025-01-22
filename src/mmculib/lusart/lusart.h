@@ -46,8 +46,6 @@ typedef struct
     uint16_t tx_size;
     /* Size of the receive ring buffer in bytes (default 64).  */
     uint16_t rx_size;
-    int read_timeout_us;
-    int write_timeout_us;
 }
 lusart_cfg_t;
 
@@ -95,6 +93,17 @@ lusart_write_finished_p (lusart_t lusart);
 void
 lusart_clear (lusart_t lusart);
 
+
+int
+lusart_tx_overruns_get (lusart_t lusart);
+
+
+int
+lusart_rx_overruns_get (lusart_t lusart);
+
+
+void
+lusart_baud_rate_set (lusart_t lusart, int baud_rate);
 
 #ifdef __cplusplus
 }

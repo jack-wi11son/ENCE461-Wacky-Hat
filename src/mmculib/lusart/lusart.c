@@ -36,14 +36,12 @@
 #endif
 
 
-
 struct lusart_dev_struct
 {
     void (*tx_irq_enable) (void);
     void (*rx_irq_enable) (void);
     bool (*tx_finished_p) (void);
-    uint32_t read_timeout_us;
-    uint32_t write_timeout_us;
+    void (*baud_divisor_set) (uint16_t divisor);
     char *tx_buffer;
     char *rx_buffer;
     uint16_t tx_size;
@@ -54,6 +52,8 @@ struct lusart_dev_struct
     uint16_t rx_out;
     volatile uint8_t rx_nl_in;
     uint8_t rx_nl_out;
+    uint8_t tx_overruns;
+    uint8_t rx_overruns;
 };
 
 
@@ -115,20 +115,17 @@ lusart_init (const lusart_cfg_t *cfg)
     if (!dev)
         return 0;
 
-    dev->read_timeout_us = cfg->read_timeout_us;
-    dev->write_timeout_us = cfg->write_timeout_us;
-
     tx_buffer = cfg->tx_buffer;
     rx_buffer = cfg->rx_buffer;
 
     tx_size = cfg->tx_size;
-    if (!tx_buffer)
+    if (! tx_buffer)
     {
         if (tx_size == 0)
             tx_size = 64;
         tx_buffer = malloc (tx_size);
     }
-    if (!tx_buffer)
+    if (! tx_buffer)
         return 0;
 
     dev->tx_buffer = tx_buffer;
@@ -136,13 +133,13 @@ lusart_init (const lusart_cfg_t *cfg)
     dev->tx_in = dev->tx_out = 0;
 
     rx_size = cfg->rx_size;
-    if (!rx_buffer)
+    if (! rx_buffer)
     {
         if (rx_size == 0)
             rx_size = 64;
         rx_buffer = malloc (rx_size);
     }
-    if (!rx_buffer)
+    if (! rx_buffer)
     {
         free (tx_buffer);
         return 0;
@@ -167,7 +164,7 @@ lusart_write_finished_p (lusart_t lusart)
 {
     lusart_dev_t *dev = lusart;
 
-    return dev->tx_in == dev->tx_out && dev->tx_finished_p ();
+    return (dev->tx_in == dev->tx_out) && dev->tx_finished_p ();
 }
 
 
@@ -198,19 +195,28 @@ int
 lusart_putc (lusart_t lusart, char ch)
 {
     lusart_dev_t *dev = lusart;
+    uint16_t tx_in;
 
-    if (0 && ch == '\n')
-        lusart_putc (lusart, '\r');
+    tx_in = dev->tx_in;
+    tx_in++;
 
-    // What if the buffer is full?
+    if (tx_in >= dev->tx_size)
+        tx_in = 0;
 
-    dev->tx_buffer[dev->tx_in] = ch;
-    dev->tx_in++;
-    if (dev->tx_in >= dev->tx_size)
-        dev->tx_in = 0;
-
-    dev->tx_irq_enable ();
-    return ch;
+    if (tx_in != dev->tx_out)
+    {
+        dev->tx_buffer[dev->tx_in] = ch;
+        dev->tx_in = tx_in;
+        dev->tx_irq_enable ();
+        return ch;
+    }
+    else
+    {
+        // Fail if cannot fit ch in buffer.
+        dev->tx_overruns++;
+        dev->tx_irq_enable ();
+        return -1;
+    }
 }
 
 
@@ -233,14 +239,24 @@ lusart_gets (lusart_t lusart, char *buffer, int size)
     lusart_dev_t *dev = lusart;
     int i;
 
+    // rx_nl_in is incremented by the ISR whenever a newline is read.
+    // rx_nl_out is incremented whenever lusart_getc returns a newline.
+    // If they are the same, there are no unread lines.
     if (dev->rx_nl_in == dev->rx_nl_out)
         return 0;
 
-    for (i = 0; i < size; i++)
+    for (i = 0; i < size - 1; i++)
     {
         char ch;
 
         ch = lusart_getc (dev);
+
+        // Have a problem since the newline count indicates we have data...
+        if (ch == (char) -1)
+        {
+            dev->rx_nl_out == dev->rx_nl_in;
+            return 0;
+        }
 
         buffer[i] = ch;
         if (ch == '\n')
@@ -278,7 +294,42 @@ lusart_clear (lusart_t lusart)
 {
     lusart_dev_t *dev = lusart;
 
-    dev->tx_in = dev->tx_out = 0;
-    dev->rx_in = dev->rx_out = 0;
+    dev->rx_in = dev->tx_in = 0;
+    dev->rx_out = dev->tx_out = 0;
     dev->rx_nl_in = dev->rx_nl_out = 0;
+    dev->rx_overruns = dev->tx_overruns = 0;
+}
+
+
+int
+lusart_tx_overruns_get (lusart_t lusart)
+{
+    lusart_dev_t *dev = lusart;
+
+    return dev->tx_overruns;
+}
+
+
+int
+lusart_rx_overruns_get (lusart_t lusart)
+{
+    lusart_dev_t *dev = lusart;
+
+    return dev->rx_overruns;
+}
+
+
+void
+lusart_baud_divisor_set (lusart_t lusart, int baud_divisor)
+{
+    lusart_dev_t *dev = lusart;
+
+    return dev->baud_divisor_set (baud_divisor);
+}
+
+
+void
+lusart_baud_rate_set (lusart_t lusart, int baud_rate)
+{
+    lusart_baud_divisor_set (lusart, LUSART_BAUD_DIVISOR (baud_rate));
 }
