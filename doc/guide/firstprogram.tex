@@ -77,7 +77,8 @@ Once you have a working toolchain and the source code installed:
 \end{figure}
 
 
-\program{OpenOCD} is used to program the SAM4S, see \reffig{openocd diagram}.
+\program{OpenOCD} is used to program the SAM4S, see \reffig{openocd
+  diagram}.
 
 For this assignment, we use a ST-link programmer to connect to the
 SAM4S using serial wire debug (SWD). This connects to your board with
@@ -92,8 +93,8 @@ a 10-wire ribbon cable and an IDC connector.
   programming header on your PCB. This will provide 3.3\,V to your
   board so your green power LED should light.
 \item
-  Open a \textbf{new terminal window, e.g., bash} and
-  start \program{OpenOCD}.
+  Open a \textbf{new terminal window, e.g., bash} and start
+  \program{OpenOCD}.
 \end{enumerate}
 
 \begin{minted}{bash}
@@ -111,6 +112,9 @@ Congrats if you get this! It means you have correctly soldered your
 SAM4S. If not, do not despair and do not remove your SAM4S. Instead,
 see \protect\hyperref[sam4s-not-detected-by-openocd]{SAM4S not
   detected by OpenOCD}.
+
+You can now stop OpenOCD with ctrl-c.  It will be automatically run
+when needed.
 
 
 \section{LED flash program}
@@ -206,11 +210,12 @@ $ make
 By default the SAM4S runs a bootloader program stored in ROM. The SAM4S
 needs to be configured to run your application from flash memory.
 
-If \program{OpenOCD} is running you can do this with:
+You can do this with:
 
 \begin{minted}{bash}
 $ make bootflash
 \end{minted}
+
 
 Unless you force a complete erasure of the SAM4S flash memory by
 connecting the \pin{ERASE} pin to 3.3\,V, you will not need to repeat
@@ -219,8 +224,7 @@ this command.
 \section{Programming}
 \label{programming}
 
-If \program{OpenOCD} is running you can store your program in the flash
-memory of the SAM4S using:
+You can store your program in the flash memory of the SAM4S using:
 
 \begin{minted}{bash}
 $ make program
@@ -269,8 +273,8 @@ Each of the makefiles has the following phony targets:
 %
 \begin{description}
 \item[all]  --- compile the application
-\item[program] --- compile the application and download to the MCU (you need Openocd running)
-\item[debug] --- start the debugger GDB (you need Openocd running)
-\item[reset] --- reset the MCU (you need Openocd running)
+\item[program] --- compile the application and download to the MCU
+\item[debug] --- start the debugger GDB
+\item[reset] --- reset the MCU
 \item[clean] --- delete the executable, object files, and dependency files.
 \end{description}
