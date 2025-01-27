@@ -464,6 +464,11 @@ If the USB serial connection drops characters:
    filled, the USB serial driver will drop characters.
  \end{itemize}
 
+If the USB serial connection seems to work some of the time, it could
+be because you have plugged in the USB connection after powering 
+your device. You should have the USB physically connected before
+applying power to your device (through the ST-link or battery power
+conenctor) for the program to initialise correctly.
 
  \section{Buck converter}
 \label{buck-converter-testing}
