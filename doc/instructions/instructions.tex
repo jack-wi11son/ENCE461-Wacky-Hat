@@ -80,8 +80,8 @@ marks.
 \item Use a USB interface for debugging.
 \item Use a serial wire debug interface for MCU programming/debugging.
 \item Have adequate battery fusing and reverse polarity protection.
-\item Have a pushbutton connected to the MCU to enter and wake from
-  low-power mode (optional).
+% \item Have a pushbutton connected to the MCU to enter and wake from
+%  low-power mode (optional).
 \item Have a red LED to indicate errors.
 \item Have a green LED to indicate status.
 \item If the battery voltage drops below 5\,V, the red LED should flash and high power draw devices should be disabled.
@@ -132,8 +132,8 @@ team's Wacky Racer.  However, you cannot:
 \item Use an I2C accelerometer (ADXL345) for head motion detection.
 \item Use a USB interface for debugging.
 \item Use a serial wire debug interface for MCU programming/debugging.
-\item Have a pushbutton connected to the MCU to enter and wake from
-  low-power mode (optional).
+% \item Have a pushbutton connected to the MCU to enter and wake from
+%   low-power mode (optional).
 \item If the battery voltage drops below 5\,V, the red LED should flash and high power draw devices should be disabled.
 \item Have an active-high red LED to indicate errors.
 \item Have an active-high green LED to indicate status.
@@ -175,11 +175,11 @@ Lab (ESL) are:
     B-2  & (break)          &                   \\
     B-3  & (break)          &                   \\
     \hline
-    T2-1 & General          & Blinky            \\
-    T2-2 & General          & Accelerometer/motors        \\
-    T2-3 & General          & Radio control     \\
-    T2-4 & General          & Functionality     \\
-    T2-5 & Competition      & Competition, critique  \\
+    T2-1 & General          & Blinky milestone            \\
+    T2-2 & General          & Accelerometer/motors milestone        \\
+    T2-3 & General          & Radio control milestone     \\
+    T2-4 & General          & Functionality assessment     \\
+    T2-5 &                  & Race, critique  \\
   \end{tabular}
 \end{flushleft}
 
@@ -223,12 +223,6 @@ The marks breakdown (max. 0x64) is:
 
 \subsection{Milestones}
 
-There are five milestones.  To achieve the associated marks, they must
-be demonstrated to a T.A. by the end of the lab for your allotted
-stream.  If you need an exception to this, see \fredy\ with a
-\emph{very} good reason such as isolating with COVID.  The milestone
-requirements are:
-%
 \begin{description}
 \item [Schematic review] Submit your A3 schematic on Learn for
   review.  Lose 10 marks if you miss the submission time.
@@ -240,9 +234,9 @@ requirements are:
     PCB design will cause you more grief, more PCB rework, and a lower
     mark for the inspection.}
 
-  It is not possible for me to cover all aspects of PCB design before
-  your PCB submission.  I recommend you read the lecture notes for
-  power supply decoupling and crosstalk.
+  It is not possible for me to cover all aspects of PCB design in
+  lectures before your PCB submission.  I recommend you read the
+  lecture notes for power supply decoupling and crosstalk.
 
   \begin{tabular}{llll}
     Week & Submission day & Cut-off time  & Mark \\ \hline
@@ -282,10 +276,17 @@ requirements are:
 %  over a radio link.
 \end{description}
 
+
+The software milestones must be demonstrated to a T.A. by the end of
+the lab for your allotted stream.  If you need an exception to this,
+see \fredy\ with a \emph{very} good reason (such as isolating with
+COVID).
+
 \textbf{If you cannot show the functionality of a previous milestone
   during any assessment, you will fail that assessment and lose any
   marks from the previous milestone.}
 
+\vfill\pagebreak
 
 \subsection{Functionality assessment}
 
@@ -317,9 +318,10 @@ be awarded for extra functionality such as:
   \end{tabular}
 \end{flushleft}
 
-Sleep mode is where you shutdown the MCU to save energy and use a
-pushbutton to awake the MCU via an interrupt.  It is easy to get wrong
-and hard to save every microamp.
+Sleep mode is where you shut down the MCU to save energy (say using a
+pushbutton press) and use a pushbutton to wake the MCU via a wakeup
+interrupt.  It is easy to get this wrong and hard to save every
+microamp.
 
 \subsection{Competition}
 
