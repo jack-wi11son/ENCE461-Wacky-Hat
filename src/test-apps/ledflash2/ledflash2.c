@@ -8,6 +8,7 @@
 #include "cpu.h"
 #include "sysclock.h"
 
+#include <stdint.h>
 
 /* Define LED flash rate in Hz.  */
 #define LED_FLASH_RATE 2
@@ -17,7 +18,7 @@
    care is required if use shared variables.  */
 static void heartbeat (void)
 {
-    static uint ticks = 0;
+    static uint32_t ticks = 0;
 
     ticks++;
 
@@ -34,7 +35,7 @@ static void heartbeat (void)
 int
 main (void)
 {
-    uint ticks = 0;
+    uint32_t ticks = 0;
 
     /* Configure STATUS LED PIO as output and set high.  The LED should
        turn on if wired active-high.  */
