@@ -7,6 +7,8 @@
 #include "target.h"
 #include "pacer.h"
 
+#include <stdint.h>
+
 /* Define PACER rate in Hz.  The minimum is 6 Hz for a 96 MHz CPU clock.  */
 #define PACER_RATE 200
 
@@ -17,7 +19,7 @@
 int
 main (void)
 {
-    uint ticks = 0;
+    uint32_t ticks = 0;
 
     /* Configure STATUS LED PIO as output and set high.  The LED should
        turn on if wired active-high.  */
