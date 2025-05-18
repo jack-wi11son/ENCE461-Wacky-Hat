@@ -9,8 +9,8 @@
 #include "delay.h"
 #include "panic.h"
 
-#define RADIO_CHANNEL 4
-#define RADIO_ADDRESS 0x0123456789LL
+#define RADIO_CHANNEL 69
+#define RADIO_ADDRESS 0x0693456789LL
 #define RADIO_PAYLOAD_SIZE 32
 
 int main(void)
@@ -38,7 +38,7 @@ int main(void)
     nrf24_t *nrf;
 
     // Configure LED PIO as output.
-    pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
+    pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_HIGH);
 
     // Redirect stdio to USB serial.

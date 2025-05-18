@@ -1,4 +1,14 @@
 {
     "windowsToolchainEnvCmd": "C:\\ence461\\ence461-path.bat",
-    "makeNumJobs": "2"
+    "makeNumJobs": "2",
+    "files.associations": {
+        "pwm.h": "c",
+        "usb_serial.h": "c",
+        "pio.h": "c",
+        "delay.h": "c",
+        "config.h": "c",
+        "nrf24.h": "c",
+        "panic.h": "c",
+        "target.h": "c"
+    }
 }

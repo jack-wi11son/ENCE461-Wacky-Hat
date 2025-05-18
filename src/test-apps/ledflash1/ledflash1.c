@@ -13,7 +13,7 @@
 #define PACER_RATE 200
 
 /* Define LED flash rate in Hz.  */
-#define LED_FLASH_RATE 2
+#define LED_FLASH_RATE 1
 
 
 int
@@ -23,7 +23,7 @@ main (void)
 
     /* Configure STATUS LED PIO as output and set high.  The LED should
        turn on if wired active-high.  */
-    pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_HIGH);
+    pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
 
     pacer_init (PACER_RATE);
 
@@ -39,7 +39,7 @@ main (void)
             ticks = 0;
 
             /* Toggle LED.  */
-            pio_output_toggle (LED_STATUS_PIO);
+            pio_output_toggle (LED_ERROR_PIO);
         }
     }
 }

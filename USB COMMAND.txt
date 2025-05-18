@@ -1,0 +1,40 @@
+usbipd list
+usbipd bind --busid 5-2
+usbipd attach --wsl --busid 5-2
+
+cd "/mnt/c/Users/Windows/OneDrive - University of Canterbury/ENCE461/wacky-racers-hat_GIT/"
+
+
+//I2C Scanner
+// delay_ms(2000);
+// printf("Scanning I2C bus...\n");
+
+// uint8_t dummy;
+// uint8_t found = 0;
+
+// for (uint8_t addr = 1; addr < 127; addr++) {
+//     pio_output_toggle (LED_STATUS_PIO);
+//     delay_ms(50);
+//     int ret = twi_master_addr_read_timeout(
+//         adxl345_twi,                   // TWI peripheral
+//         0x1D,                  // 7-bit address
+//         0,                     // No internal address
+//         0,                     // Internal address size = 0
+//         &dummy,                // Buffer to read into
+//         1,                     // Read 1 byte
+//         10000             // Timeout
+//     );
+
+//     if (ret >= 0) {
+//         printf("Device found at 0x%02X\n", addr);
+//         found++;
+//     }
+// }
+
+// if (found == 0) {
+//     printf("No I2C devices found.\n");
+// } else {
+//     printf("Scan complete. %d device(s) found.\n", found);
+// }
+
+// return 0;
