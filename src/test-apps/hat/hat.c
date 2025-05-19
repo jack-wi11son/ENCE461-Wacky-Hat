@@ -12,6 +12,7 @@
 #include "adxl345.h"
 #include "panic.h"
 #include "pwm.h"
+#include "melody.h"
 
 #include "nrf24.h"
 
@@ -31,17 +32,11 @@
 
 // Buzzer control frequency and duty cycle
 #define PWM_FREQ_HZ 500  // Frequency of the PWM signal (in Hz)
-#define BUZZER_DUTY 50   // Duty cycle percentage (50% duty cycle)
+#define BUZZER_DUTY 0   // Duty cycle percentage (50% duty cycle)
 
 #define BUZZER_PWM_PIN PA17_PIO  // Pin for the buzzer (example: PA17)
 
 pwm_t buzzer_pwm;
-
-void set_buzzer(void)
-{
-    // Set the buzzer duty cycle (fixed at 50% in this case)
-    pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(PWM_FREQ_HZ, BUZZER_DUTY));
-}
 
 static twi_cfg_t adxl345_twi_cfg =
 {
@@ -49,6 +44,115 @@ static twi_cfg_t adxl345_twi_cfg =
     .period = TWI_PERIOD_DIVISOR (100000), // 100 kHz
     .slave_addr = 0
 };
+
+void set_buzzer(void)
+{
+    // Set the buzzer duty cycle (fixed at 50% in this case)
+    pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(PWM_FREQ_HZ, BUZZER_DUTY));
+}
+
+uint8_t set_radio_channel(void)
+{
+    bool sw1 = pio_input_get(RADIO_SW1);
+    bool sw2 = pio_input_get(RADIO_SW2);
+    if (sw1 && sw2) {
+        return 69;
+    } else if (sw1 && !sw2) {
+        return 59;
+    } else if (!sw1 && sw2) {
+        return 49;
+    } else if (!sw1 && !sw2) {
+        return 39;
+    } else {
+        panic(LED_ERROR_PIO, 4);
+        return 0;
+    }
+    return 0;
+}
+
+// OLD
+// void playNote(int notes[], int duration[], int length) {
+//     // Set the frequency for the note (PWM frequency)
+//     for (int i = 0; i < length; i++) {
+//         // play note;
+//         pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(notes[i], 50));
+  
+//         // Wait for the duration of the note
+//         delay_ms(duration[i]);
+//         printf("LOOP.....\n");
+//       }
+    
+  
+//     // Stop the note (optional, if you want to silence the buzzer between notes)
+//     pwm_duty_set(buzzer_pwm, 0);  // This effectively stops the buzzer
+// }
+
+int abs(int integer)
+{
+    if (integer <0) {
+        return integer * -1;
+    }
+    return integer;
+}
+
+void playNote(void) {
+    // iterate over the notes of the melody. 
+    // Remember, the array is twice the number of notes (notes + durations)
+    for (int thisNote = 0; thisNote < notes * 2; thisNote = thisNote + 2) {
+
+    // calculates the duration of each note
+    divider = melody[thisNote + 1];
+    if (divider > 0) {
+        // regular note, just proceed
+        noteDuration = (wholenote) / divider;
+    } else if (divider < 0) {
+        // dotted notes are represented with negative durations!!
+        noteDuration = (wholenote) / abs(divider);
+        noteDuration *= 1.5; // increases the duration in half for dotted notes
+    }
+
+    // we only play the note for 90% of the duration, leaving 10% as a pause
+    //tone(buzzer, melody[thisNote], noteDuration*0.9);
+    pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(melody[thisNote], 50));
+    // Wait for the specief duration before playing the next note.
+    delay_ms(noteDuration * 0.9);
+
+    // stop the waveform generation before the next note.
+    pwm_duty_set(buzzer_pwm, 0);
+    delay_ms(noteDuration * 0.1);
+    }
+}
+
+
+void check_low_voltage_and_flash(void) {
+    static int led_state = 0;
+    static uint32_t last_flash_time = 0;
+    static int low_voltage_detected = 0;
+
+    float voltage = read_voltage();
+
+    // Check voltage once per call
+    if (voltage < LOW_VOLTAGE_THRESHOLD) {
+        low_voltage_detected = 1;
+    } else {
+        low_voltage_detected = 0;
+        led_off();  // Turn off LED when voltage is okay
+        return;
+    }
+
+    // If low voltage, toggle LED at interval
+    uint32_t now = get_ms();
+    if (now - last_flash_time >= LED_FLASH_INTERVAL_MS) {
+        last_flash_time = now;
+        if (led_state) {
+            led_off();
+            led_state = 0;
+        } else {
+            led_on();
+            led_state = 1;
+        }
+    }
+}
 
 
 int main (void)
@@ -89,11 +193,17 @@ int main (void)
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_HIGH);
     pio_output_set (LED_STATUS_PIO, !LED_ACTIVE);
 
-    pio_config_set (BUTTON_PIO, PIO_INPUT);
+    pio_config_set (BUTTON_PIO, PIO_PULLUP);
+    pio_config_set (RADIO_SW1, PIO_PULLUP);
+    pio_config_set (RADIO_SW2, PIO_PULLUP);
+    delay_ms(10);
 
     // Enable radio regulator if present.
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
     delay_ms (100);
+
+    // Set Radio Channel
+    nrf24_cfg.channel = set_radio_channel();
 
     // Initialise the TWI (I2C) bus for the ADXL345
     adxl345_twi = twi_init (&adxl345_twi_cfg);
@@ -133,7 +243,7 @@ int main (void)
 
     pacer_init (PACER_RATE);
 
-    bool block1 = 0;
+    bool blockrx = 0;
 
     uint32_t countrx = 0; 
     uint32_t counttx = 0; 
@@ -182,15 +292,22 @@ int main (void)
                     //snprintf (buffertx, sizeof (buffertx), "69 %d\r\n", count++);
 
                     if (! nrf24_write (nrf, buffertx, RADIO_PAYLOAD_SIZE))
+                    {
                         pio_output_set (LED_ERROR_PIO, LED_ACTIVE);
+                        ACK = 0;
+                    }    
                     else
+                    {
                         pio_output_set (LED_ERROR_PIO, !LED_ACTIVE);
+                        ACK = 1;
+                    }
                     
 
                     //printf ("x: %5d  y: %5d  z: %5d\n", accel[0], accel[1], accel[2]);
                     printf("ACK:%d\n", ACK);
                     //printf ("Throttle: %5d  Steering: %5d\n", throttle, steering);
                     pio_output_toggle (LED_STATUS_PIO);
+                    //printf("Channel: %d\n", nrf24_cfg.channel);
                 }
                 else
                 {
@@ -198,13 +315,13 @@ int main (void)
                 }
             }
             counttx = 0;
-            block1 = 1;
+            blockrx = 1;
         } else {
             counttx += 1;
         }
 
         if (countrx >= rxcycle) {
-            if (block1 == 0) {
+            if (blockrx == 0) {
                 printf ("lOOP%d\r\n", 1);
                 bytesrx = nrf24_read (nrf, bufferrx, RADIO_PAYLOAD_SIZE);
                 //nrf24_listen(nrf);
@@ -223,10 +340,14 @@ int main (void)
                 }
                 countrx = 0;
             } else {
-                block1 = 0;
+                blockrx = 0;
             }
         } else {
             countrx += 1;
+        }
+
+        if (!pio_input_get(BUTTON_PIO)) {
+            playNote();
         }
 
     }

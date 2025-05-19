@@ -15,7 +15,7 @@
 static const adc_cfg_t adc_cfg =
 {
     .bits = 12,
-    .channels = BIT (ADC_CHANNEL_0),
+    .channels = BIT (BATTERY_ADC_CHANNEL),
     .trigger = ADC_TRIGGER_SW,
     .clock_speed_kHz = 1000
 };
