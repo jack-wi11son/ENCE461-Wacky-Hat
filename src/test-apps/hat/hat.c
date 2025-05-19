@@ -13,6 +13,8 @@
 #include "panic.h"
 #include "pwm.h"
 #include "melody.h"
+#include <string.h>
+#include "adc.h"
 
 #include "nrf24.h"
 
@@ -23,8 +25,8 @@
 #error ADXL345_ADDRESS must be defined
 #endif
 
-#define PACER_RATE 100
-#define ACCEL_POLL_RATE 50
+#define PACER_RATE 500
+#define CYCLE_RATE 500
 
 #define RADIO_CHANNEL 69
 #define RADIO_ADDRESS 0x0693456789LL
@@ -43,6 +45,14 @@ static twi_cfg_t adxl345_twi_cfg =
     .channel = TWI_CHANNEL_0,
     .period = TWI_PERIOD_DIVISOR (100000), // 100 kHz
     .slave_addr = 0
+};
+
+static const adc_cfg_t batt_adc_cfg =
+{
+    .bits = 12,
+    .channels = BIT (BATTERY_ADC_CHANNEL),
+    .trigger = ADC_TRIGGER_SW,
+    .clock_speed_kHz = 1000
 };
 
 void set_buzzer(void)
@@ -123,67 +133,76 @@ void playNote(void) {
     }
 }
 
+// Provide the batt adc and a rate for LED to flash in Hz
+bool check_low_voltage_and_flash(adc_t adc, uint8_t rate) {
+    static uint16_t count = 0;
+    static bool low_voltage_detected_latch = 0;
+    uint16_t voltage[1];
 
-void check_low_voltage_and_flash(void) {
-    static int led_state = 0;
-    static uint32_t last_flash_time = 0;
-    static int low_voltage_detected = 0;
-
-    float voltage = read_voltage();
-
-    // Check voltage once per call
-    if (voltage < LOW_VOLTAGE_THRESHOLD) {
-        low_voltage_detected = 1;
-    } else {
-        low_voltage_detected = 0;
-        led_off();  // Turn off LED when voltage is okay
-        return;
-    }
-
-    // If low voltage, toggle LED at interval
-    uint32_t now = get_ms();
-    if (now - last_flash_time >= LED_FLASH_INTERVAL_MS) {
-        last_flash_time = now;
-        if (led_state) {
-            led_off();
-            led_state = 0;
+    if (count > (CYCLE_RATE / rate)) {
+        if (low_voltage_detected_latch) {
+            // If low voltage, toggle LED at interval
+            pio_output_toggle(LED_ERROR_PIO);
+            count = 0;
         } else {
-            led_on();
-            led_state = 1;
+            adc_read (adc, voltage, sizeof(voltage));
+            printf ("Voltage: %d\n", voltage[0]);
+
+            // Check voltage once per call
+            if (voltage[0] < LOW_VOLTAGE_ADC_THRESHOLD) {
+                low_voltage_detected_latch = 1;
+            } else {
+                //low_voltage_detected = 0;
+                pio_output_set(LED_ERROR_PIO, !LED_ACTIVE); // Turn off LED when voltage is okay
+            }
+            count = 0;
         }
+    } else {
+        count++;
     }
+    return low_voltage_detected_latch;
 }
 
 
 int main (void)
 {
     spi_cfg_t spi_cfg =
-        {
-            .channel = 0,
-            .clock_speed_kHz = 1000,
-            .cs = RADIO_CS_PIO,
-            .mode = SPI_MODE_0,
-            .cs_mode = SPI_CS_MODE_FRAME,
-            .bits = 8
-        };
+    {
+        .channel = 0,
+        .clock_speed_kHz = 1000,
+        .cs = RADIO_CS_PIO,
+        .mode = SPI_MODE_0,
+        .cs_mode = SPI_CS_MODE_FRAME,
+        .bits = 8
+    };
     nrf24_cfg_t nrf24_cfg =
-        {
-            .channel = RADIO_CHANNEL,
-            .address = RADIO_ADDRESS,
-            .payload_size = RADIO_PAYLOAD_SIZE,
-            .ce_pio = RADIO_CE_PIO,
-            .irq_pio = RADIO_IRQ_PIO,
-            .spi = spi_cfg,
-        };
-    //uint8_t count = 0;
-    nrf24_t *nrf;
+    {
+        .channel = RADIO_CHANNEL,
+        .address = RADIO_ADDRESS,
+        .payload_size = RADIO_PAYLOAD_SIZE,
+        .ce_pio = RADIO_CE_PIO,
+        .irq_pio = RADIO_IRQ_PIO,
+        .spi = spi_cfg,
+    };
+    pwm_cfg_t cfg = 
+    {
+        .period = PWM_PERIOD_DIVISOR(PWM_FREQ_HZ),
+        .duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, BUZZER_DUTY),
+        .align = PWM_ALIGN_LEFT,
+        .polarity = PWM_POLARITY_HIGH,
+        .stop_state = PIO_OUTPUT_LOW
+    };
 
 
     twi_t adxl345_twi;
     adxl345_t *adxl345;
+    nrf24_t *nrf;
+    adc_t batt_adc;
+
     int ticks = 0;
     int count = 0;
     bool ACK = 0;
+    bool low_voltage = 0;
 
     // Redirect stdio to USB serial
     usb_serial_stdio_init ();
@@ -226,14 +245,12 @@ int main (void)
     if (! nrf)
         panic (LED_ERROR_PIO, 3);
     
+    batt_adc = adc_init (&batt_adc_cfg);
+    if (! batt_adc)
+        panic (LED_ERROR_PIO, 1);
     
-    pwm_cfg_t cfg = {
-        .period = PWM_PERIOD_DIVISOR(PWM_FREQ_HZ),
-        .duty = PWM_DUTY_DIVISOR(PWM_FREQ_HZ, BUZZER_DUTY),
-        .align = PWM_ALIGN_LEFT,
-        .polarity = PWM_POLARITY_HIGH,
-        .stop_state = PIO_OUTPUT_LOW
-    };
+    
+    
 
     // Initialize the buzzer PWM pin (e.g., PA17)
     cfg.pio = BUZZER_PWM_PIN;
@@ -247,8 +264,8 @@ int main (void)
 
     uint32_t countrx = 0; 
     uint32_t counttx = 0; 
-    uint32_t rxcycle = 10; 
-    uint32_t txcycle = 50; 
+    uint32_t rxcycle = CYCLE_RATE / 100; // RATE / HZ 
+    uint32_t txcycle = CYCLE_RATE / 20; // RATE / HZ 
 
     while (1)
     {
@@ -260,7 +277,7 @@ int main (void)
         pacer_wait ();
         
         ticks++;
-        if (ticks < PACER_RATE / ACCEL_POLL_RATE)
+        if (ticks < PACER_RATE / CYCLE_RATE)
             continue;
         ticks = 0;
         
@@ -293,12 +310,12 @@ int main (void)
 
                     if (! nrf24_write (nrf, buffertx, RADIO_PAYLOAD_SIZE))
                     {
-                        pio_output_set (LED_ERROR_PIO, LED_ACTIVE);
+                        //pio_output_set (LED_ERROR_PIO, LED_ACTIVE);
                         ACK = 0;
                     }    
                     else
                     {
-                        pio_output_set (LED_ERROR_PIO, !LED_ACTIVE);
+                        //pio_output_set (LED_ERROR_PIO, !LED_ACTIVE);
                         ACK = 1;
                     }
                     
@@ -308,6 +325,7 @@ int main (void)
                     //printf ("Throttle: %5d  Steering: %5d\n", throttle, steering);
                     pio_output_toggle (LED_STATUS_PIO);
                     //printf("Channel: %d\n", nrf24_cfg.channel);
+                    blockrx = 1;
                 }
                 else
                 {
@@ -315,14 +333,14 @@ int main (void)
                 }
             }
             counttx = 0;
-            blockrx = 1;
+            
         } else {
             counttx += 1;
         }
 
         if (countrx >= rxcycle) {
             if (blockrx == 0) {
-                printf ("lOOP%d\r\n", 1);
+                //printf ("lOOP%d\r\n", 1);
                 bytesrx = nrf24_read (nrf, bufferrx, RADIO_PAYLOAD_SIZE);
                 //nrf24_listen(nrf);
                 if (bytesrx != 0)
@@ -330,15 +348,18 @@ int main (void)
                     bufferrx[bytesrx] = 0;
                     printf ("Bumper %s\r\n", bufferrx);
                     if (strcmp(bufferrx, "1\r\n") == 0) {
-                        pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(PWM_FREQ_HZ, BUZZER_DUTY));
+                        //pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(PWM_FREQ_HZ, BUZZER_DUTY));
                         printf("ON\n");
+                        playNote();
                     } else {
                         pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0));
                         printf("OFF\n");
                     }
                     //pio_output_toggle (LED_ERROR_PIO);
+                    counttx = txcycle / 2;
                 }
                 countrx = 0;
+                
             } else {
                 blockrx = 0;
             }
@@ -346,9 +367,12 @@ int main (void)
             countrx += 1;
         }
 
-        if (!pio_input_get(BUTTON_PIO)) {
-            playNote();
-        }
+        // if (!pio_input_get(BUTTON_PIO)) {
+        //     playNote();
+        // }
+
+        low_voltage = check_low_voltage_and_flash(batt_adc, 1);
+        //printf("Low: %d\n", low_voltage);
 
     }
 }
