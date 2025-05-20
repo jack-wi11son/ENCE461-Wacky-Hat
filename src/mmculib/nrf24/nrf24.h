@@ -45,6 +45,8 @@ typedef struct nrf24_t nrf24_t;
 
 nrf24_t *nrf24_init (nrf24_cfg_t *cfg);
 
+void nrf24_shutdown(nrf24_t *nrf);
+
 // Switch to receiver mode and listen on configured channel
 // and address.
 bool nrf24_listen (nrf24_t *nrf);

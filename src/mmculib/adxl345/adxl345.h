@@ -48,6 +48,14 @@ bool adxl345_is_ready (adxl345_t *dev);
  */
 bool adxl345_accel_read (adxl345_t *dev, int16_t acceldata[3]);
 
+/**
+ * Put acceleromter into standby mode.
+ *
+ * @param accel adxl345_t object pointer
+ * @return None
+ */
+void adxl345_standby(adxl345_t *dev);
+
 
 #ifdef __cplusplus
 }

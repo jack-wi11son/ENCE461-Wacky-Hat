@@ -15,8 +15,10 @@
 #include "melody.h"
 #include <string.h>
 #include "adc.h"
-
 #include "nrf24.h"
+#include "sam4s.h"
+#include "mcu.h"
+#include "mcu_sleep.h"
 
 /*
  * NOTE: you must define ADXL345_ADDRESS in target.h for this to compile.
@@ -55,12 +57,30 @@ static const adc_cfg_t batt_adc_cfg =
     .clock_speed_kHz = 1000
 };
 
-void set_buzzer(void)
+static const mcu_sleep_wakeup_t wakeups[] = {
+    {PA0_PIO, false},   // Wake on low
+};
+
+static const mcu_sleep_cfg_t sleep_cfg = {
+    .mode = MCU_SLEEP_MODE_BACKUP,  // or WAIT or SLEEP
+    .debounce = 4,                  // Debounce in slow clock cycles (max 7)
+    .wakeups = wakeups,
+    .num_wakeups = ARRAY_SIZE(wakeups),
+};
+
+
+
+// Get abs of integer
+int abs(int integer)
 {
-    // Set the buzzer duty cycle (fixed at 50% in this case)
-    pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(PWM_FREQ_HZ, BUZZER_DUTY));
+    if (integer <0) {
+        return integer * -1;
+    }
+    return integer;
 }
 
+
+// Set radio channel based on the dip switch positions
 uint8_t set_radio_channel(void)
 {
     bool sw1 = pio_input_get(RADIO_SW1);
@@ -80,31 +100,7 @@ uint8_t set_radio_channel(void)
     return 0;
 }
 
-// OLD
-// void playNote(int notes[], int duration[], int length) {
-//     // Set the frequency for the note (PWM frequency)
-//     for (int i = 0; i < length; i++) {
-//         // play note;
-//         pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(notes[i], 50));
-  
-//         // Wait for the duration of the note
-//         delay_ms(duration[i]);
-//         printf("LOOP.....\n");
-//       }
-    
-  
-//     // Stop the note (optional, if you want to silence the buzzer between notes)
-//     pwm_duty_set(buzzer_pwm, 0);  // This effectively stops the buzzer
-// }
-
-int abs(int integer)
-{
-    if (integer <0) {
-        return integer * -1;
-    }
-    return integer;
-}
-
+// Play very fast Imperial March https://github.com/robsoncouto/arduino-songs/tree/master
 void playNote(void) {
     // iterate over the notes of the melody. 
     // Remember, the array is twice the number of notes (notes + durations)
@@ -163,6 +159,73 @@ bool check_low_voltage_and_flash(adc_t adc, uint8_t rate) {
     return low_voltage_detected_latch;
 }
 
+// Disable everything and sleep mode, resets on button press
+void sleep_mode(twi_t adxl345_twi, adxl345_t *adxl345, nrf24_t *nrf, adc_t batt_adc, pwm_t buzzer_pwm)
+{
+    // Accel standby
+    adxl345_standby(adxl345);
+
+    // Shutdown TWI I2C
+    twi_shutdown (adxl345_twi);
+
+    // Shutdown radio
+    nrf24_power_down (nrf);
+    nrf24_shutdown(nrf);
+    pio_output_set (RADIO_POWER_ENABLE_PIO, 0);
+
+    // Shutdown ADC
+    adc_shutdown (batt_adc);
+
+    // Shutdown PWM
+    pwm_stop (buzzer_pwm);
+    pwm_shutdown();
+
+    // Shutdown USB port
+    //mcu_udp_disable(); // Cant, its only in sam7 library
+
+    pio_output_set (LED_STATUS_PIO, LED_ACTIVE);
+    pio_output_set (LED_ERROR_PIO, !LED_ACTIVE);
+    delay_ms(2000);
+    pio_output_set (LED_STATUS_PIO, !LED_ACTIVE);
+    delay_ms(100);
+    pio_output_set (LED_STATUS_PIO, LED_ACTIVE);
+    delay_ms(100);
+    pio_output_set (LED_STATUS_PIO, !LED_ACTIVE);
+    delay_ms(100);
+    pio_output_set (LED_STATUS_PIO, LED_ACTIVE);
+    delay_ms(500);
+    pio_output_set (LED_STATUS_PIO, !LED_ACTIVE);
+
+
+
+    // while(1) {
+    //     if (!pio_input_get(BUTTON_PIO)) {
+    //         mcu_reset();
+    //         delay_ms(100);
+    //     }
+    // }
+
+    // Configure button pin interrupt
+    pio_irq_config_set(BUTTON_PIO, PIO_IRQ_FALLING_EDGE);
+    pio_irq_enable(BUTTON_PIO);
+
+    // // Lower system clocks and voltage
+    // mcu_select_slowclock ();
+
+    // // Enter sleep: CPU will wake on interrupt (e.g., button press)
+    // cpu_wfi ();
+
+    // // Return to normal power
+    // //mcu_power_mode_normal();
+    // mcu_init();
+
+    mcu_sleep(&sleep_cfg);
+    
+    
+    mcu_reset();
+}
+
+
 
 int main (void)
 {
@@ -215,6 +278,7 @@ int main (void)
     pio_config_set (BUTTON_PIO, PIO_PULLUP);
     pio_config_set (RADIO_SW1, PIO_PULLUP);
     pio_config_set (RADIO_SW2, PIO_PULLUP);
+    pio_config_set (LEDTAPE_PIO, PIO_OUTPUT_LOW);
     delay_ms(10);
 
     // Enable radio regulator if present.
@@ -367,9 +431,10 @@ int main (void)
             countrx += 1;
         }
 
-        // if (!pio_input_get(BUTTON_PIO)) {
-        //     playNote();
-        // }
+        if (!pio_input_get(BUTTON_PIO)) {
+            sleep_mode(adxl345_twi, adxl345, nrf, batt_adc, buzzer_pwm);
+            //mcu_reset();
+        }
 
         low_voltage = check_low_voltage_and_flash(batt_adc, 1);
         //printf("Low: %d\n", low_voltage);

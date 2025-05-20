@@ -113,3 +113,11 @@ adxl345_t *adxl345_init (twi_t twi, twi_slave_addr_t addr)
 
     return dev;
 }
+
+
+// Put Accelerometer into standby mode
+void adxl345_standby(adxl345_t *dev)
+{
+    // Clear the MEASURE bit (bit 3) in the POWER_CTL register (0x2D)
+    adxl345_write(dev, ADXL345_POWER_CTL, 0x00);
+}

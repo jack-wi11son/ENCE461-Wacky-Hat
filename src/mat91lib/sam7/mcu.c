@@ -66,7 +66,7 @@ mcu_power_mode_low (void)
 
 
 void
-mcu_power_mode_normal (void)
+mcu_power_mode_normal1 (void)
 {
     /* Switch voltage regulator to normal mode.  */
     VREG->VREG_MR &= ~AT91C_VREG_PSTDBY;

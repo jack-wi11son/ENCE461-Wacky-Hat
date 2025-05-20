@@ -9,6 +9,10 @@
         "config.h": "c",
         "nrf24.h": "c",
         "panic.h": "c",
-        "target.h": "c"
+        "target.h": "c",
+        "mcu.h": "c",
+        "adxl345.h": "c",
+        "bits.h": "c",
+        "cpu.h": "c"
     }
 }

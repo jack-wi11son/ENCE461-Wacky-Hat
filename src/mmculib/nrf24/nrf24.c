@@ -41,6 +41,12 @@ struct nrf24_t
 // static allocation to store it.
 static nrf24_t _static_nrf = {};
 
+void nrf24_shutdown(nrf24_t *nrf)
+{
+    spi_shutdown(nrf->spi);
+}
+
+
 #define TPD_TO_STDBY 3
 
 #define WRITE_STATUS_US 100
