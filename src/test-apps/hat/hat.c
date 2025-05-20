@@ -19,6 +19,10 @@
 #include "sam4s.h"
 #include "mcu.h"
 #include "mcu_sleep.h"
+#include "math.h"
+#include "ledtape.h"
+#include "ledbuffer.h"
+
 
 /*
  * NOTE: you must define ADXL345_ADDRESS in target.h for this to compile.
@@ -30,6 +34,7 @@
 #define PACER_RATE 500
 #define CYCLE_RATE 500
 
+
 #define RADIO_CHANNEL 69
 #define RADIO_ADDRESS 0x0693456789LL
 #define RADIO_PAYLOAD_SIZE 32
@@ -38,7 +43,6 @@
 #define PWM_FREQ_HZ 500  // Frequency of the PWM signal (in Hz)
 #define BUZZER_DUTY 0   // Duty cycle percentage (50% duty cycle)
 
-#define BUZZER_PWM_PIN PA17_PIO  // Pin for the buzzer (example: PA17)
 
 pwm_t buzzer_pwm;
 
@@ -67,6 +71,9 @@ static const mcu_sleep_cfg_t sleep_cfg = {
     .wakeups = wakeups,
     .num_wakeups = ARRAY_SIZE(wakeups),
 };
+
+// Fancy LED cycling
+static ledbuffer_t *leds;
 
 
 
@@ -159,6 +166,110 @@ bool check_low_voltage_and_flash(adc_t adc, uint8_t rate) {
     return low_voltage_detected_latch;
 }
 
+
+void ledstrip_onecolour(uint8_t r, uint8_t g, uint8_t b)
+{
+    uint8_t leds[NUM_LEDS * 3];
+    int i;
+
+    for (i = 0; i < NUM_LEDS; i++)
+    {
+        // Set full green  GRB order
+        leds[i * 3] = g;
+        leds[i * 3 + 1] = r;
+        leds[i * 3 + 2] = b;
+    }
+
+    ledtape_write (LEDTAPE_PIO, leds, NUM_LEDS * 3);
+}
+
+void ledstrip_flickercolour(uint16_t rate)
+{
+    static bool blue = false;
+    static int count_led = 0;
+    static uint16_t counter = 0;
+
+    if (counter > CYCLE_RATE / rate) {
+        if (count_led++ == NUM_LEDS)
+        {
+            // wait for a revolution
+            ledbuffer_clear(leds);
+            if (blue)
+            {
+                //RGB
+                ledbuffer_set(leds, 0, 0, 0, 255);
+                ledbuffer_set(leds, NUM_LEDS / 2, 0, 0, 255);
+            }
+            else
+            {
+                ledbuffer_set(leds, 0, 255, 241, 84);
+                ledbuffer_set(leds, NUM_LEDS / 2, 255, 241, 84);
+            }
+            blue = !blue;
+            count_led = 0;
+        }
+
+        ledbuffer_write (leds);
+        ledbuffer_advance (leds, 1);
+        counter = 0;
+    } else {
+        counter++;
+    }
+
+}
+
+void hsv_to_rgb(float h, float s, float v, uint8_t* r, uint8_t* g, uint8_t* b)
+{
+    float c = v * s;
+    float x = c * (1 - fabs(fmod(h / 60.0, 2) - 1));
+    float m = v - c;
+
+    float r1, g1, b1;
+
+    if (h < 60) {
+        r1 = c; g1 = x; b1 = 0;
+    } else if (h < 120) {
+        r1 = x; g1 = c; b1 = 0;
+    } else if (h < 180) {
+        r1 = 0; g1 = c; b1 = x;
+    } else if (h < 240) {
+        r1 = 0; g1 = x; b1 = c;
+    } else if (h < 300) {
+        r1 = x; g1 = 0; b1 = c;
+    } else {
+        r1 = c; g1 = 0; b1 = x;
+    }
+
+    *r = (r1 + m) * 255;
+    *g = (g1 + m) * 255;
+    *b = (b1 + m) * 255;
+}
+
+void ledstrip_rainbow(uint16_t rate)
+{
+    static uint32_t counter = 0;
+    static float base_hue = 0.0;
+    
+
+    if (counter > CYCLE_RATE / rate) {
+        for (int count_rain = 0; count_rain < NUM_LEDS; count_rain++)
+        {
+            float hue = fmod(base_hue + (360.0 * count_rain / NUM_LEDS), 360.0);
+            uint8_t r,g,b;
+            hsv_to_rgb(hue, 1.0, 0.2, &r, &g, &b);
+            ledbuffer_set(leds, count_rain, r, g, b);
+        }
+        ledbuffer_write(leds);
+        base_hue += 5;
+        if (base_hue >= 360.0) {
+            base_hue -= 360.0;
+        }
+        counter = 0;
+    } else {
+        counter++;
+    }   
+}
+
 // Disable everything and sleep mode, resets on button press
 void sleep_mode(twi_t adxl345_twi, adxl345_t *adxl345, nrf24_t *nrf, adc_t batt_adc, pwm_t buzzer_pwm)
 {
@@ -181,7 +292,11 @@ void sleep_mode(twi_t adxl345_twi, adxl345_t *adxl345, nrf24_t *nrf, adc_t batt_
     pwm_shutdown();
 
     // Shutdown USB port
-    //mcu_udp_disable(); // Cant, its only in sam7 library
+    usb_cdc_shutdown ();
+
+    // Shutdown LEDtape
+    ledstrip_onecolour(0,0,0);
+    pio_output_set(LEDTAPE_PIO, 0);
 
     pio_output_set (LED_STATUS_PIO, LED_ACTIVE);
     pio_output_set (LED_ERROR_PIO, !LED_ACTIVE);
@@ -220,7 +335,6 @@ void sleep_mode(twi_t adxl345_twi, adxl345_t *adxl345, nrf24_t *nrf, adc_t batt_
     // mcu_init();
 
     mcu_sleep(&sleep_cfg);
-    
     
     mcu_reset();
 }
@@ -261,6 +375,7 @@ int main (void)
     adxl345_t *adxl345;
     nrf24_t *nrf;
     adc_t batt_adc;
+    leds = ledbuffer_init (LEDTAPE_PIO, NUM_LEDS);
 
     int ticks = 0;
     int count = 0;
@@ -279,7 +394,6 @@ int main (void)
     pio_config_set (RADIO_SW1, PIO_PULLUP);
     pio_config_set (RADIO_SW2, PIO_PULLUP);
     pio_config_set (LEDTAPE_PIO, PIO_OUTPUT_LOW);
-    delay_ms(10);
 
     // Enable radio regulator if present.
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
@@ -290,17 +404,11 @@ int main (void)
 
     // Initialise the TWI (I2C) bus for the ADXL345
     adxl345_twi = twi_init (&adxl345_twi_cfg);
-
-    delay_ms(1000);
-
     if (! adxl345_twi)
         panic (LED_ERROR_PIO, 1);
 
     // Initialise the ADXL345
     adxl345 = adxl345_init (adxl345_twi, ADXL345_ADDRESS);
-
-    delay_ms(1000);
-
     if (! adxl345)
         panic (LED_ERROR_PIO, 2);
 
@@ -309,15 +417,15 @@ int main (void)
     if (! nrf)
         panic (LED_ERROR_PIO, 3);
     
+    // Battery voltage monitoring init
     batt_adc = adc_init (&batt_adc_cfg);
     if (! batt_adc)
         panic (LED_ERROR_PIO, 1);
     
     
-    
 
-    // Initialize the buzzer PWM pin (e.g., PA17)
-    cfg.pio = BUZZER_PWM_PIN;
+    // Initialize the buzzer PWM pin
+    cfg.pio = BUZZER_PWM;
     buzzer_pwm = pwm_init(&cfg);
 
     pwm_channels_start(pwm_channel_mask(buzzer_pwm));
@@ -325,11 +433,13 @@ int main (void)
     pacer_init (PACER_RATE);
 
     bool blockrx = 0;
+    uint16_t sleep_delay = 0;
 
     uint32_t countrx = 0; 
     uint32_t counttx = 0; 
     uint32_t rxcycle = CYCLE_RATE / 100; // RATE / HZ 
-    uint32_t txcycle = CYCLE_RATE / 20; // RATE / HZ 
+    uint32_t txcycle = CYCLE_RATE / 20; // RATE / HZ
+
 
     while (1)
     {
@@ -351,7 +461,7 @@ int main (void)
             if (! adxl345_is_ready (adxl345))
             {
                 count++;
-                printf ("Waiting for accelerometer to be ready... %d\n", count);
+                //printf ("Waiting for accelerometer to be ready... %d\n", count);
             }
             else
             {
@@ -385,15 +495,16 @@ int main (void)
                     
 
                     //printf ("x: %5d  y: %5d  z: %5d\n", accel[0], accel[1], accel[2]);
-                    printf("ACK:%d\n", ACK);
+                    //printf("ACK:%d\n", ACK);
                     //printf ("Throttle: %5d  Steering: %5d\n", throttle, steering);
                     pio_output_toggle (LED_STATUS_PIO);
                     //printf("Channel: %d\n", nrf24_cfg.channel);
+                    //nrf24_listen(nrf);
                     blockrx = 1;
                 }
                 else
                 {
-                    printf ("ERROR: failed to read acceleration\n");
+                    //printf ("ERROR: failed to read acceleration\n");
                 }
             }
             counttx = 0;
@@ -431,13 +542,23 @@ int main (void)
             countrx += 1;
         }
 
-        if (!pio_input_get(BUTTON_PIO)) {
-            sleep_mode(adxl345_twi, adxl345, nrf, batt_adc, buzzer_pwm);
+        
+        if (sleep_delay > 1000) {
+            if (!pio_input_get(BUTTON_PIO)) 
+                sleep_mode(adxl345_twi, adxl345, nrf, batt_adc, buzzer_pwm);
+        } else {
+            sleep_delay++;
             //mcu_reset();
         }
 
         low_voltage = check_low_voltage_and_flash(batt_adc, 1);
         //printf("Low: %d\n", low_voltage);
+
+        //LED strip
+        //ledstrip_flickercolour(10);
+        //ledstrip_onecolour();
+        ledstrip_rainbow(40);
+
 
     }
 }

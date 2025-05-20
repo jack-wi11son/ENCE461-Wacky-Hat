@@ -61,6 +61,7 @@
 
 /* LED tape  */
 #define LEDTAPE_PIO PA24_PIO
+#define NUM_LEDS 22
 
 #define BUZZER_PWM PIO_PA17
 
