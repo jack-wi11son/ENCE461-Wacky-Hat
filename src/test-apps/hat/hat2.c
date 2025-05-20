@@ -567,7 +567,7 @@ int main (void)
         //LED strip
         //ledstrip_flickercolour(10);
         //ledstrip_onecolour();
-        ledstrip_rainbow(40);
+        ledstrip_rainbow(40); 
 
 
     }
