@@ -63,6 +63,6 @@
 #define LEDTAPE_PIO PA24_PIO
 #define NUM_LEDS 22
 
-#define BUZZER_PWM PIO_PA17
+#define BUZZER_PWM PA17_PIO
 
 #endif /* TARGET_H  */
