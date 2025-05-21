@@ -112,26 +112,53 @@ void playNote(void) {
     // Remember, the array is twice the number of notes (notes + durations)
     for (int thisNote = 0; thisNote < notes * 2; thisNote = thisNote + 2) {
 
-    // calculates the duration of each note
-    divider = melody[thisNote + 1];
-    if (divider > 0) {
-        // regular note, just proceed
-        noteDuration = (wholenote) / divider;
-    } else if (divider < 0) {
-        // dotted notes are represented with negative durations!!
-        noteDuration = (wholenote) / abs(divider);
-        noteDuration *= 1.5; // increases the duration in half for dotted notes
+        // calculates the duration of each note
+        divider = melody[thisNote + 1];
+        if (divider > 0) {
+            // regular note, just proceed
+            noteDuration = (wholenote) / divider;
+        } else if (divider < 0) {
+            // dotted notes are represented with negative durations!!
+            noteDuration = (wholenote) / abs(divider);
+            noteDuration *= 1.5; // increases the duration in half for dotted notes
+        }
+
+        // we only play the note for 90% of the duration, leaving 10% as a pause
+        //tone(buzzer, melody[thisNote], noteDuration*0.9);
+        pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(melody[thisNote], 50));
+        // Wait for the specief duration before playing the next note.
+        delay_ms(noteDuration * 0.9);
+
+        // stop the waveform generation before the next note.
+        pwm_duty_set(buzzer_pwm, 0);
+        delay_ms(noteDuration * 0.1);
     }
+}
 
-    // we only play the note for 90% of the duration, leaving 10% as a pause
-    //tone(buzzer, melody[thisNote], noteDuration*0.9);
-    pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(melody[thisNote], 50));
-    // Wait for the specief duration before playing the next note.
-    delay_ms(noteDuration * 0.9);
 
-    // stop the waveform generation before the next note.
-    pwm_duty_set(buzzer_pwm, 0);
-    delay_ms(noteDuration * 0.1);
+void playNote_tick(uint16_t rate)
+{
+    static uint16_t count = 0;
+    static int freq = 500;          // Starting frequency in Hz
+    static int direction = 1;       // 1 for up, -1 for down
+    static const int step = 5;      // Frequency change per tick
+    static const int freq_min = 500;
+    static const int freq_max = 4000;
+
+    if (++count >= (CYCLE_RATE / rate)) {
+        count = 0;
+
+        // Set PWM duty to generate tone
+        pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(freq, 50));
+
+        // Update frequency
+        freq += direction * step;
+
+        // Change direction at bounds
+        if (freq >= freq_max)
+            direction = -1;
+        else if (freq <= freq_min)
+            direction = 1;
     }
 }
 
@@ -322,8 +349,8 @@ void sleep_mode(twi_t adxl345_twi, adxl345_t *adxl345, nrf24_t *nrf, adc_t batt_
     // }
 
     // Configure button pin interrupt
-    pio_irq_config_set(BUTTON_PIO, PIO_IRQ_FALLING_EDGE);
-    pio_irq_enable(BUTTON_PIO);
+    //pio_irq_config_set(BUTTON_PIO, PIO_IRQ_FALLING_EDGE);
+    //pio_irq_enable(BUTTON_PIO);
 
     // // Lower system clocks and voltage
     // mcu_select_slowclock ();
@@ -536,6 +563,10 @@ int main (void)
                         //pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(PWM_FREQ_HZ, BUZZER_DUTY));
                         printf("ON\n");
                         playNote();
+                        nrf24_read (nrf, bufferrx, RADIO_PAYLOAD_SIZE);
+                        nrf24_read (nrf, bufferrx, RADIO_PAYLOAD_SIZE);
+                        nrf24_read (nrf, bufferrx, RADIO_PAYLOAD_SIZE);
+                        blockrx = 1;
                     } else {
                         pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0));
                         printf("OFF\n");
@@ -568,6 +599,8 @@ int main (void)
         //ledstrip_flickercolour(10);
         //ledstrip_onecolour();
         ledstrip_rainbow(40); 
+
+        //playNote_tick(10);
 
 
     }
