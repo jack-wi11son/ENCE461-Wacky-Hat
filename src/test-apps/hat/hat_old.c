@@ -34,6 +34,7 @@
 #define PACER_RATE 500
 #define CYCLE_RATE 500
 
+
 #define RADIO_CHANNEL 69
 #define RADIO_ADDRESS 0x0693456789LL
 #define RADIO_PAYLOAD_SIZE 32
@@ -42,7 +43,6 @@
 #define PWM_FREQ_HZ 500  // Frequency of the PWM signal (in Hz)
 #define BUZZER_DUTY 0   // Duty cycle percentage (50% duty cycle)
 
-//#define BUZZER_PWM_PIN PA17_PIO  // Pin for the buzzer (example: PA17)
 
 pwm_t buzzer_pwm;
 
@@ -74,6 +74,7 @@ static const mcu_sleep_cfg_t sleep_cfg = {
 
 // Fancy LED cycling
 static ledbuffer_t *leds;
+
 
 
 // Get abs of integer
@@ -112,53 +113,26 @@ void playNote(void) {
     // Remember, the array is twice the number of notes (notes + durations)
     for (int thisNote = 0; thisNote < notes * 2; thisNote = thisNote + 2) {
 
-        // calculates the duration of each note
-        divider = melody[thisNote + 1];
-        if (divider > 0) {
-            // regular note, just proceed
-            noteDuration = (wholenote) / divider;
-        } else if (divider < 0) {
-            // dotted notes are represented with negative durations!!
-            noteDuration = (wholenote) / abs(divider);
-            noteDuration *= 1.5; // increases the duration in half for dotted notes
-        }
-
-        // we only play the note for 90% of the duration, leaving 10% as a pause
-        //tone(buzzer, melody[thisNote], noteDuration*0.9);
-        pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(melody[thisNote], 50));
-        // Wait for the specief duration before playing the next note.
-        delay_ms(noteDuration * 0.9);
-
-        // stop the waveform generation before the next note.
-        pwm_duty_set(buzzer_pwm, 0);
-        delay_ms(noteDuration * 0.1);
+    // calculates the duration of each note
+    divider = melody[thisNote + 1];
+    if (divider > 0) {
+        // regular note, just proceed
+        noteDuration = (wholenote) / divider;
+    } else if (divider < 0) {
+        // dotted notes are represented with negative durations!!
+        noteDuration = (wholenote) / abs(divider);
+        noteDuration *= 1.5; // increases the duration in half for dotted notes
     }
-}
 
+    // we only play the note for 90% of the duration, leaving 10% as a pause
+    //tone(buzzer, melody[thisNote], noteDuration*0.9);
+    pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(melody[thisNote], 50));
+    // Wait for the specief duration before playing the next note.
+    delay_ms(noteDuration * 0.9);
 
-void playNote_tick(uint16_t rate)
-{
-    static uint16_t count = 0;
-    static int freq = 500;          // Starting frequency in Hz
-    static int direction = 1;       // 1 for up, -1 for down
-    static const int step = 5;      // Frequency change per tick
-    static const int freq_min = 500;
-    static const int freq_max = 4000;
-
-    if (++count >= (CYCLE_RATE / rate)) {
-        count = 0;
-
-        // Set PWM duty to generate tone
-        pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(freq, 50));
-
-        // Update frequency
-        freq += direction * step;
-
-        // Change direction at bounds
-        if (freq >= freq_max)
-            direction = -1;
-        else if (freq <= freq_min)
-            direction = 1;
+    // stop the waveform generation before the next note.
+    pwm_duty_set(buzzer_pwm, 0);
+    delay_ms(noteDuration * 0.1);
     }
 }
 
@@ -296,7 +270,6 @@ void ledstrip_rainbow(uint16_t rate)
     }   
 }
 
-
 // Disable everything and sleep mode, resets on button press
 void sleep_mode(twi_t adxl345_twi, adxl345_t *adxl345, nrf24_t *nrf, adc_t batt_adc, pwm_t buzzer_pwm)
 {
@@ -325,7 +298,6 @@ void sleep_mode(twi_t adxl345_twi, adxl345_t *adxl345, nrf24_t *nrf, adc_t batt_
     ledstrip_onecolour(0,0,0);
     pio_output_set(LEDTAPE_PIO, 0);
 
-
     pio_output_set (LED_STATUS_PIO, LED_ACTIVE);
     pio_output_set (LED_ERROR_PIO, !LED_ACTIVE);
     delay_ms(2000);
@@ -349,8 +321,8 @@ void sleep_mode(twi_t adxl345_twi, adxl345_t *adxl345, nrf24_t *nrf, adc_t batt_
     // }
 
     // Configure button pin interrupt
-    //pio_irq_config_set(BUTTON_PIO, PIO_IRQ_FALLING_EDGE);
-    //pio_irq_enable(BUTTON_PIO);
+    pio_irq_config_set(BUTTON_PIO, PIO_IRQ_FALLING_EDGE);
+    pio_irq_enable(BUTTON_PIO);
 
     // // Lower system clocks and voltage
     // mcu_select_slowclock ();
@@ -363,7 +335,6 @@ void sleep_mode(twi_t adxl345_twi, adxl345_t *adxl345, nrf24_t *nrf, adc_t batt_
     // mcu_init();
 
     mcu_sleep(&sleep_cfg);
-    
     
     mcu_reset();
 }
@@ -404,6 +375,7 @@ int main (void)
     adxl345_t *adxl345;
     nrf24_t *nrf;
     adc_t batt_adc;
+    leds = ledbuffer_init (LEDTAPE_PIO, NUM_LEDS);
 
     int ticks = 0;
     int count = 0;
@@ -422,10 +394,6 @@ int main (void)
     pio_config_set (RADIO_SW1, PIO_PULLUP);
     pio_config_set (RADIO_SW2, PIO_PULLUP);
     pio_config_set (LEDTAPE_PIO, PIO_OUTPUT_LOW);
-    delay_ms(10);
-
-    // Init LED tape
-    leds = ledbuffer_init (LEDTAPE_PIO, NUM_LEDS);
 
     // Enable radio regulator if present.
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
@@ -436,17 +404,11 @@ int main (void)
 
     // Initialise the TWI (I2C) bus for the ADXL345
     adxl345_twi = twi_init (&adxl345_twi_cfg);
-
-    delay_ms(100);
-
     if (! adxl345_twi)
         panic (LED_ERROR_PIO, 1);
 
     // Initialise the ADXL345
     adxl345 = adxl345_init (adxl345_twi, ADXL345_ADDRESS);
-
-    delay_ms(100);
-
     if (! adxl345)
         panic (LED_ERROR_PIO, 2);
 
@@ -461,9 +423,8 @@ int main (void)
         panic (LED_ERROR_PIO, 1);
     
     
-    
 
-    // Initialize the buzzer PWM pin (e.g., PA17)
+    // Initialize the buzzer PWM pin
     cfg.pio = BUZZER_PWM;
     buzzer_pwm = pwm_init(&cfg);
 
@@ -477,7 +438,8 @@ int main (void)
     uint32_t countrx = 0; 
     uint32_t counttx = 0; 
     uint32_t rxcycle = CYCLE_RATE / 100; // RATE / HZ 
-    uint32_t txcycle = CYCLE_RATE / 20; // RATE / HZ 
+    uint32_t txcycle = CYCLE_RATE / 20; // RATE / HZ
+
 
     while (1)
     {
@@ -537,6 +499,7 @@ int main (void)
                     //printf ("Throttle: %5d  Steering: %5d\n", throttle, steering);
                     pio_output_toggle (LED_STATUS_PIO);
                     //printf("Channel: %d\n", nrf24_cfg.channel);
+                    //nrf24_listen(nrf);
                     blockrx = 1;
                 }
                 else
@@ -563,10 +526,6 @@ int main (void)
                         //pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(PWM_FREQ_HZ, BUZZER_DUTY));
                         printf("ON\n");
                         playNote();
-                        nrf24_read (nrf, bufferrx, RADIO_PAYLOAD_SIZE);
-                        nrf24_read (nrf, bufferrx, RADIO_PAYLOAD_SIZE);
-                        nrf24_read (nrf, bufferrx, RADIO_PAYLOAD_SIZE);
-                        blockrx = 1;
                     } else {
                         pwm_duty_set(buzzer_pwm, PWM_DUTY_DIVISOR(PWM_FREQ_HZ, 0));
                         printf("OFF\n");
@@ -583,6 +542,7 @@ int main (void)
             countrx += 1;
         }
 
+        
         if (sleep_delay > 1000) {
             if (!pio_input_get(BUTTON_PIO)) 
                 sleep_mode(adxl345_twi, adxl345, nrf, batt_adc, buzzer_pwm);
@@ -591,16 +551,13 @@ int main (void)
             //mcu_reset();
         }
 
-
         low_voltage = check_low_voltage_and_flash(batt_adc, 1);
         //printf("Low: %d\n", low_voltage);
 
         //LED strip
         //ledstrip_flickercolour(10);
         //ledstrip_onecolour();
-        ledstrip_rainbow(40); 
-
-        //playNote_tick(10);
+        ledstrip_rainbow(40);
 
 
     }

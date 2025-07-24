@@ -3,7 +3,7 @@
         {
             "name": "hat",
             "intelliSenseMode": "linux-gcc-arm",
-            "compilerPath": "",
+            "compilerPath": "C:/msys64/mingw64/bin/gcc.exe",
             "defines": [
                 "BOARD=hat",
                 "MCU=SAM4S8B",
