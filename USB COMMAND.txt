@@ -4,6 +4,27 @@ usbipd attach --wsl --busid 5-2
 
 cd "/mnt/c/Users/Windows/OneDrive - University of Canterbury/ENCE461/wacky-racers-hat_GIT/"
 
+VIA USB ##################################
+open ubuntu on Windows
+
+cd /mnt/c/Users/Windows/Documents/ENCE461/wacky-racers-hat/src/test-apps/hat
+
+make
+
+cd /mnt/c/Users/Windows/Documents/ENCE461/wacky-racers-hat/src/test-apps/hat/build
+
+arm-none-eabi-objcopy -O binary app.elf app.bin
+
+then erase funkit
+
+then open sam-ba 2.18 exe and open COM Serial/COMXX and board at91sam4s2-ek 
+
+then connect to flash bin file
+
+then execute command to boot from flash then reset funkit all done
+
+#################################
+
 
 //I2C Scanner
 // delay_ms(2000);
