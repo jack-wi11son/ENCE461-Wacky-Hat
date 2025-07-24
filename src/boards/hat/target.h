@@ -32,8 +32,8 @@
 /* ADC  */
 #define BATTERY_ADC_CHANNEL ADC_CHANNEL_1
 // Adjust as needed 5.5V.
-// Voltage divider...  5.5 *(62k/100k+62k) = 2.104V .... therefore 2.104/3.3 * 4096 = 2612 ADC
-#define LOW_VOLTAGE_ADC_THRESHOLD 2612
+// Voltage divider...  5.0 *(62k/100k+62k) = 1.91V .... therefore 1.91/3.3 * 4096 = 2375 ADC
+#define LOW_VOLTAGE_ADC_THRESHOLD 2425
 
 /* ACCELEROMETER  */
 //#define IMU_INT_PIO PA_PIO
