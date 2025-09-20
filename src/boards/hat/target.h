@@ -61,7 +61,7 @@
 
 /* LED tape  */
 #define LEDTAPE_PIO PA24_PIO
-#define NUM_LEDS 22
+#define NUM_LEDS 25 // about 25 is the limit :(
 
 #define BUZZER_PWM PA17_PIO
 

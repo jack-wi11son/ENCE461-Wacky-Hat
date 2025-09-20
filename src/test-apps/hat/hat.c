@@ -3,6 +3,10 @@
    Date:   3 December 2022
    Descr:  Read from an ADXL345 accelerometer and write its output to the USB serial.
 */
+
+// Full mode or led only mode for testing without radio or accel
+//#define FULL_MODE
+
 #include <stdio.h>
 #include "usb_serial.h"
 #include "pio.h"
@@ -271,7 +275,7 @@ void hsv_to_rgb(float h, float s, float v, uint8_t* r, uint8_t* g, uint8_t* b)
     *b = (b1 + m) * 255;
 }
 
-void ledstrip_rainbow(uint16_t rate)
+void ledstrip_rainbow(uint16_t rate, float brightness)
 {
     static uint32_t counter = 0;
     static float base_hue = 0.0;
@@ -282,7 +286,7 @@ void ledstrip_rainbow(uint16_t rate)
         {
             float hue = fmod(base_hue + (360.0 * count_rain / NUM_LEDS), 360.0);
             uint8_t r,g,b;
-            hsv_to_rgb(hue, 1.0, 0.2, &r, &g, &b);
+            hsv_to_rgb(hue, 1.0, brightness, &r, &g, &b);
             ledbuffer_set(leds, count_rain, r, g, b);
         }
         ledbuffer_write(leds);
@@ -422,11 +426,16 @@ int main (void)
     pio_config_set (RADIO_SW1, PIO_PULLUP);
     pio_config_set (RADIO_SW2, PIO_PULLUP);
     pio_config_set (LEDTAPE_PIO, PIO_OUTPUT_LOW);
+    pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_LOW);
     delay_ms(10);
 
     // Init LED tape
     leds = ledbuffer_init (LEDTAPE_PIO, NUM_LEDS);
+    if (leds == NULL) {
+        panic (LED_ERROR_PIO, 5);
+    }
 
+    #ifdef FULL_MODE
     // Enable radio regulator if present.
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
     delay_ms (100);
@@ -455,10 +464,12 @@ int main (void)
     if (! nrf)
         panic (LED_ERROR_PIO, 3);
     
+    #endif /* FULL_MODE */
+
     // Battery voltage monitoring init
     batt_adc = adc_init (&batt_adc_cfg);
     if (! batt_adc)
-        panic (LED_ERROR_PIO, 1);
+        panic (LED_ERROR_PIO, 4);
     
     
     
@@ -481,9 +492,11 @@ int main (void)
 
     while (1)
     {
+        #ifdef FULL_MODE
         char buffertx[RADIO_PAYLOAD_SIZE];
         char bufferrx[RADIO_PAYLOAD_SIZE];
         uint8_t bytesrx = 0;
+        #endif /* FULL_MODE */
 
         /* Wait until next clock tick.  */
         pacer_wait ();
@@ -493,7 +506,7 @@ int main (void)
             continue;
         ticks = 0;
         
-
+        #ifdef FULL_MODE
         /* Read in the accelerometer data.  */
         if (counttx >= txcycle) {
             if (! adxl345_is_ready (adxl345))
@@ -582,7 +595,9 @@ int main (void)
         } else {
             countrx += 1;
         }
+        #endif /* FULL_MODE */
 
+        #ifdef FULL_MODE
         if (sleep_delay > 1000) {
             if (!pio_input_get(BUTTON_PIO)) 
                 sleep_mode(adxl345_twi, adxl345, nrf, batt_adc, buzzer_pwm);
@@ -590,7 +605,42 @@ int main (void)
             sleep_delay++;
             //mcu_reset();
         }
+        #else
+        if (sleep_delay > 1000) {
+            if (!pio_input_get(BUTTON_PIO)) {
+                // Shutdown PWM
+                pwm_stop (buzzer_pwm);
+                pwm_shutdown();
 
+                // Shutdown USB port
+                usb_cdc_shutdown ();
+
+                // Shutdown LEDtape
+                ledstrip_onecolour(0,0,0);
+                pio_output_set(LEDTAPE_PIO, 0);
+
+
+                pio_output_set (LED_STATUS_PIO, LED_ACTIVE);
+                pio_output_set (LED_ERROR_PIO, !LED_ACTIVE);
+                delay_ms(2000);
+                pio_output_set (LED_STATUS_PIO, !LED_ACTIVE);
+                delay_ms(100);
+                pio_output_set (LED_STATUS_PIO, LED_ACTIVE);
+                delay_ms(100);
+                pio_output_set (LED_STATUS_PIO, !LED_ACTIVE);
+                delay_ms(100);
+                pio_output_set (LED_STATUS_PIO, LED_ACTIVE);
+                delay_ms(500);
+                pio_output_set (LED_STATUS_PIO, !LED_ACTIVE);
+
+                mcu_sleep(&sleep_cfg);
+                mcu_reset();
+            }
+        } else {
+            sleep_delay++;
+            //mcu_reset();
+        }
+        #endif /* FULL_MODE */
 
         low_voltage = check_low_voltage_and_flash(batt_adc, 1);
         //printf("Low: %d\n", low_voltage);
@@ -598,7 +648,7 @@ int main (void)
         //LED strip
         //ledstrip_flickercolour(10);
         //ledstrip_onecolour();
-        ledstrip_rainbow(40); 
+        ledstrip_rainbow(20, 0.05); 
 
         //playNote_tick(10);
 

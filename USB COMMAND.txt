@@ -21,6 +21,8 @@ then open sam-ba 2.18 exe and open COM Serial/COMXX and board at91sam4s2-ek
 
 then connect to flash bin file
 
+DO NOT LOCK, CLICK NO!!!
+
 then execute command to boot from flash then reset funkit all done
 
 #################################
